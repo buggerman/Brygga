@@ -87,12 +87,11 @@ public actor ScrollbackIndex {
 		}
 	}
 
-	// No `deinit`-time cleanup: actor deinit is nonisolated under strict
-	// concurrency and can't touch the non-Sendable `OpaquePointer` state.
-	// `isolated deinit` (SE-0371) would fix this but requires macOS 15.4.
-	// In practice the production instance is a singleton that never
-	// deinits, and `:memory:` test instances are reclaimed at process
-	// exit — SQLite handles that path cleanly.
+	isolated deinit {
+		sqlite3_finalize(indexStmt)
+		sqlite3_finalize(existsStmt)
+		sqlite3_close_v2(db)
+	}
 
 	// MARK: - Public API
 

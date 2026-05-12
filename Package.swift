@@ -1,17 +1,15 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.3
 import PackageDescription
 
 let package = Package(
 	name: "Brygga",
 	platforms: [
-		// macOS 15 Sequoia is the real floor:
+		// macOS 15.4 is the real floor:
 		// - `.containerBackground(_:for: .window)` requires macOS 15.
-		// - `@Observable`, `@Bindable`, `.inspector`, `.onKeyPress`,
-		//   `ContentUnavailableView` all ship from macOS 14, but one newer
-		//   API pulls the whole floor up.
+		// - `isolated deinit` (SE-0371) requires macOS 15.4.
 		// Policy: build for latest, raise the floor as needed, no
 		// `@available` guards.
-		.macOS(.v15),
+		.macOS("15.4"),
 	],
 	products: [
 		.executable(name: "Brygga", targets: ["Brygga"]),

@@ -68,14 +68,40 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: ./Scripts/build-app.sh release
 
-      - name: Ad-hoc codesign
+      - name: Import Developer ID certificate
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+          MACOS_KEYCHAIN_PWD: ${{ secrets.MACOS_KEYCHAIN_PWD }}
         run: |
-          # Sign with nothing ("-") so GateKeeper sees a consistent identity.
-          # Users still see a "can't verify developer" prompt on first launch;
-          # right-click → Open bypasses it. Proper Developer-ID notarization
-          # needs a paid Apple account and is deliberately out of scope.
-          codesign --force --deep --sign - build/Brygga.app
-          codesign --verify --verbose build/Brygga.app
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain"
+          security create-keychain -p "$MACOS_KEYCHAIN_PWD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$MACOS_KEYCHAIN_PWD" "$KEYCHAIN_PATH"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" \
+            -k "$KEYCHAIN_PATH" \
+            -P "$MACOS_CERTIFICATE_PWD" \
+            -T /usr/bin/codesign
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security set-key-partition-list \
+            -S apple-tool:,apple: -s -k "$MACOS_KEYCHAIN_PWD" "$KEYCHAIN_PATH"
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Developer ID codesign
+        run: |
+          IDENTITY=$(security find-identity -v -p codesigning "$RUNNER_TEMP/build.keychain" \
+            | grep "Developer ID Application" | head -1 | awk '{print $2}')
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No Developer ID Application certificate found in keychain"
+            exit 1
+          fi
+          codesign --force --deep --sign "$IDENTITY" \
+            --options runtime \
+            --entitlements Brygga.entitlements \
+            build/Brygga.app
+          codesign --verify --verbose --strict build/Brygga.app
+          echo "Signed with: $IDENTITY"
 
       - name: Create DMG
         run: |
@@ -206,14 +232,14 @@ jobs:
             ## Installation
 
             1. Download the DMG, open it, drag **Brygga.app** to `/Applications`.
-            2. First launch: macOS will say the app can't be verified. Right-click (or Ctrl-click) → **Open** → confirm. This is because the binary is ad-hoc signed, not Developer-ID signed.
-            3. If Gatekeeper still refuses (e.g. *"Apple could not verify Brygga is free of malware"* with no **Open** override), strip the quarantine attribute from the installed bundle and try again:
+            2. First launch: Gatekeeper may warn that the app is from an identified developer but hasn't been notarized. Right-click (or Ctrl-click) → **Open** → confirm to bypass.
+            3. If Gatekeeper still refuses, strip the quarantine attribute from the installed bundle and try again:
 
                ```sh
                xattr -cr /Applications/Brygga.app
                ```
 
-            4. Requires **macOS 15 Sequoia or later, Apple Silicon only**.
+            4. Requires **macOS 15.4 or later, Apple Silicon only**.
 
             ## Release channels
 
