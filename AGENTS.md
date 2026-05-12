@@ -21,7 +21,7 @@ Brygga is a native macOS IRC client written in pure Swift + SwiftUI. The goal is
 - `Tests/` — XCTest. **Only** `@testable import BryggaCore`. Importing the `Brygga` target breaks linkage because of `@main`. There is no UI-test target.
 - `Resources/` — icon source art, generated `AppIcon.iconset/`, `AppIcon.icns`. Don't hand-regenerate unless the source art changes.
 - `Scripts/build-app.sh` — wraps the SPM-built binary into `build/Brygga.app` with a proper `Info.plist`. A raw `swift run Brygga` does **not** activate as a GUI app — always use the script or the bundle.
-- `.github/workflows/ci.yml` — build + test on every push/PR (macOS 26 runner, Xcode 26).
+- `.github/workflows/ci.yml` — build + test on every push/PR (macOS 26 runner, Xcode 26.5 beta for Swift 6.3.2).
 - `.github/workflows/release.yml` — rolling `nightly` prerelease on every push to `main`; stable release on `v*` tag push.
 
 ## Build & test

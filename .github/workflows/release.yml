@@ -29,6 +29,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Select Xcode 26.5 (Swift 6.3.2)
+        run: sudo xcode-select -s /Applications/Xcode_26.5.app
+
       - name: Show toolchain
         run: |
           xcode-select -p
